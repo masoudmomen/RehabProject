@@ -13,9 +13,7 @@
     {
 
         <PageTitle>@facility.Name</PageTitle>
-
-        @* Redesign (final design, option C) — section 1: breadcrumb + header card *@
-        <div class="facility-page-top">
+          <div class="facility-page-top">
             <div class="container">
                 <BreadCrumbComponent Items="@breadCrumbItems" />
                 <FacilityHeader @rendermode="InteractiveServer" Facility="@facility" ServerUrl="@(serverUrl ?? string.Empty)" />

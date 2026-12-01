@@ -81,13 +81,17 @@
             // Open by default, as in the design: the long lists people scan first.
             Build(LevelsOfCareId, "Levels of care", "layers", Facility.Locs?.Select(x => (x.Name, x.Description)),
                   open: true, asCards: true, iconFor: LevelOfCareIcon),
-            Build("fd-treatments", "Treatments", "stethoscope", Facility.Treatments?.Select(x => (x.Name, x.Description)), open: true),
+            Build("fd-treatments", "Treatments", "stethoscope", Facility.Treatments?.Select(x => (x.Name, x.Description)), open: true,
+                  iconFor: MenuIcon(TreatmentsListComponent.TryGetIcon, "stethoscope")),
             Build("fd-substances", "Substances treated", "pill", Facility.Swts?.Select(x => (x.Name, x.Description)), open: true),
-            Build("fd-conditions", "Conditions treated", "brain", Facility.Conditions?.Select(x => (x.Name, x.Description)), open: true),
+            Build("fd-conditions", "Conditions treated", "brain", Facility.Conditions?.Select(x => (x.Name, x.Description)), open: true,
+                  iconFor: MenuIcon(ConditionMegaMenuComponent.TryGetIcon, "brain")),
             // Collapsed by default, with a summary of what's inside.
-            Build(WhoWeTreatId, "Who we treat", "users", Facility.Wwts?.Select(x => (x.Name, x.Description)), open: false),
+            Build(WhoWeTreatId, "Who we treat", "users", Facility.Wwts?.Select(x => (x.Name, x.Description)), open: false,
+                  iconFor: MenuIcon(AgeGroupMegaMenuComponent.TryGetIcon, "users")),
             Build(AccreditationId, "Accreditation", "award", Facility.Accreditations?.Select(x => (x.Name, x.Description)), open: false),
-            Build("fd-amenities", "Amenities", "sparkles", Facility.Amenities?.Select(x => (x.Name, x.Description)), open: false),
+            Build("fd-amenities", "Amenities", "sparkles", Facility.Amenities?.Select(x => (x.Name, x.Description)), open: false,
+                  iconFor: MenuIcon(AmenityComponent.TryGetIcon, "sparkles")),
             Build("fd-highlights", "Highlights", "medal", Facility.Highlights?.Select(x => (x.Name, x.Description)), open: false),
         }.OfType<Section>().ToList();
 
@@ -114,6 +118,12 @@
     private static string LevelOfCareIcon(string name) =>
         LevelOfCareComponent.TryGetIcon(name, out var icon) ? icon
         : FacilityServicesRow.IconByKeyword(name) ?? "layers";
+
+    // Tag icon: the mega menu's icon for that exact item, else the section's icon. Sections without a
+    // mega menu tab (substances, accreditation, highlights) pass no iconFor and keep the section icon.
+    private delegate bool TryGetIcon(string name, out string icon);
+    private static Func<string, string> MenuIcon(TryGetIcon tryGet, string sectionIcon) =>
+        name => tryGet(name, out var icon) ? icon : sectionIcon;
 
     // Descriptions can hold imported HTML; cards show them as plain text.
     private static string PlainText(string? html)
@@ -158,7 +168,7 @@
                 @for (int i = 0; i < s.Items.Count; i++)
                 {
                     <li class="fd-tag @(i >= TagLimit ? "fd-extra" : "")">
-                        <LucideIcon Name="@s.Icon" Size="14" />
+                        <LucideIcon Name="@s.Items[i].Icon" Size="14" />
                         <span>@s.Items[i].Name</span>
                     </li>
                 }
