@@ -13,7 +13,8 @@ namespace Rehab.EndPoint.Web.ViewModels
         public string? CenterName { get; set; }
         public string? Message { get; set; }
         [Required(ErrorMessage = "The email is required")]
- 
+        [EmailAddress(ErrorMessage = "Please enter a valid email address.")]
+        [MaxLength(200)]
         public string Email { get; set; }
             [RegularExpression(@"^\+?[1-9]\d{7,14}$",
         ErrorMessage = "Please enter a valid mobile number.")]

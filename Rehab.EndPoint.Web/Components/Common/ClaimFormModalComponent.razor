@@ -4,10 +4,17 @@
 @using Rehab.Application.Email
 @using Rehab.Application.Common
 @using static Rehab.Application.Common.EmailTemplates
+@using Rehab.Application.Turnstile
+@using Rehab.Infrastructure.Settings
+@using Microsoft.Extensions.Options
+@using Microsoft.Extensions.Logging
 @inject IEmailService EmailService
 @inject IConfiguration Config
 @inject IJSRuntime JS
-@implements IDisposable
+@inject ITurnstileVerifier TurnstileVerifier
+@inject IOptions<TurnstileSettings> TurnstileOptions
+@inject ILogger<ClaimFormModalComponent> Logger
+@implements IAsyncDisposable
 <!-- Modal -->
 <div class="modal modal-lg fade" id="ClaimModal" tabindex="-1" aria-labelledby="modal-title" aria-hidden="true">
     <div class="modal-dialog">
@@ -30,138 +37,156 @@
                         <div class="alert alert-danger">@ErrorMessage</div>
                     }
 
-                    <EditForm id="claim-form" Model="FormModel" OnValidSubmit="HandleSubmit">
-                        <DataAnnotationsValidator />
-                        <ValidationSummary class="validation-errors" />
-                        <div class="form-grid">
+                    @* Once submitted, only the success message stays; ResetForm brings the form back on the next open. *@
+                    @if (SuccessMessage is null)
+                    {
+                        <EditForm id="claim-form" Model="FormModel" OnValidSubmit="HandleSubmit">
+                            <DataAnnotationsValidator />
+                            <ValidationSummary class="validation-errors" />
+                            <div class="form-grid">
 
-                            <div class="required-note full">
-                                Fields marked with * are required.
+                                <div class="required-note full">
+                                    Fields marked with * are required.
+                                </div>
+
+                                <div class="field full">
+                                    <label for="isListed">Is your facility already listed on RehabNavigator? *</label>
+                                    <InputSelect id="isListed" @bind-Value="FormModel.IsFacilityListed" class="form-select">
+                                        <option value="">Select one</option>
+                                        <option value="Yes, my facility is already listed">Yes, my facility is already listed</option>
+                                        <option value="No, my facility is not listed yet">No, my facility is not listed yet</option>
+                                        <option value="I'm not sure">I'm not sure</option>
+                                    </InputSelect>
+                                    <ValidationMessage For="() => FormModel.IsFacilityListed" />
+                                </div>
+
+                                <div class="field full">
+                                    <label for="facilityName">Facility Name *</label>
+                                    <InputText id="facilityName" @bind-Value="FormModel.FacilityName" placeholder="Example Recovery Center" class="form-control" />
+                                    <ValidationMessage For="() => FormModel.FacilityName" />
+                                </div>
+
+                                <div class="field full">
+                                    <label for="facilityAddress">Facility Address</label>
+                                    <InputText id="facilityAddress" @bind-Value="FormModel.FacilityAddress" placeholder="123 Main Street, Los Angeles, CA" class="form-control" />
+                                    <ValidationMessage For="() => FormModel.FacilityAddress" />
+                                </div>
+
+                                <div class="field">
+                                    <label for="facilityWebsite">Facility Website *</label>
+                                    <InputText id="facilityWebsite" @bind-Value="FormModel.FacilityWebsite" placeholder="https://www.examplecenter.com" type="text" inputmode="url" autocomplete="url" class="form-control" />
+                                    <ValidationMessage For="() => FormModel.FacilityWebsite" />
+                                </div>
+
+                                <div class="field">
+                                    <label for="facilityPhone">Facility Phone Number *</label>
+                                    <InputText id="facilityPhone" @bind-Value="FormModel.FacilityPhone" placeholder="(555) 123-4567" type="tel" class="form-control" />
+                                    <ValidationMessage For="() => FormModel.FacilityPhone" />
+                                </div>
+
+                                <div class="field">
+                                    <label for="facilityEmail">Facility Email Address</label>
+                                    <InputText id="facilityEmail" @bind-Value="FormModel.FacilityEmail" placeholder="admissions@examplecenter.com" type="email" class="form-control" />
+                                    <ValidationMessage For="() => FormModel.FacilityEmail" />
+                                </div>
+
+                                <div class="field">
+                                    <label for="levelOfCare">Primary Level of Care</label>
+                                    <InputSelect id="levelOfCare" @bind-Value="FormModel.PrimaryLevelOfCare" class="form-select">
+                                        <option value="">Select one</option>
+                                        <option value="Detox">Detox</option>
+                                        <option value="Residential">Residential</option>
+                                        <option value="Inpatient">Inpatient</option>
+                                        <option value="PHP">PHP</option>
+                                        <option value="IOP">IOP</option>
+                                        <option value="Outpatient">Outpatient</option>
+                                        <option value="Virtual">Virtual</option>
+                                        <option value="Other">Other</option>
+                                    </InputSelect>
+                                    <ValidationMessage For="() => FormModel.PrimaryLevelOfCare" />
+                                </div>
+
+                                <div class="field">
+                                    <label for="contactName">Your Name *</label>
+                                    <InputText id="contactName" @bind-Value="FormModel.ContactName" placeholder="John Doe" class="form-control" />
+                                    <ValidationMessage For="() => FormModel.ContactName" />
+                                </div>
+
+                                <div class="field">
+                                    <label for="workEmail">Your Work Email *</label>
+                                    <InputText id="workEmail" @bind-Value="FormModel.WorkEmail" placeholder="john.doe@examplecenter.com" type="email" class="form-control" />
+                                    <ValidationMessage For="() => FormModel.WorkEmail" />
+                                </div>
+
+                                <div class="field">
+                                    <label for="roleOrConnection">Your Role or Connection</label>
+                                    <InputSelect id="roleOrConnection" @bind-Value="FormModel.RoleOrConnection" class="form-select">
+                                        <option value="">Select one</option>
+                                        <option value="Owner">Owner</option>
+                                        <option value="Executive Director">Executive Director</option>
+                                        <option value="Admissions">Admissions</option>
+                                        <option value="Marketing">Marketing</option>
+                                        <option value="Clinical Leadership">Clinical Leadership</option>
+                                        <option value="Facility Representative">Facility Representative</option>
+                                        <option value="Other">Other</option>
+                                    </InputSelect>
+                                    <ValidationMessage For="() => FormModel.RoleOrConnection" />
+                                </div>
+
+                                <div class="field">
+                                    <label for="contactPhone">Your Phone Number</label>
+                                    <InputText id="contactPhone" @bind-Value="FormModel.ContactPhone" placeholder="(555) 987-6543" type="tel" class="form-control" />
+                                    <ValidationMessage For="() => FormModel.ContactPhone" />
+                                </div>
+
+                                <div class="field full">
+                                    <label for="additionalInfo">Additional Information</label>
+                                    <InputTextArea id="additionalInfo" @bind-Value="FormModel.AdditionalInformation"
+                                                   placeholder="Briefly tell us what information you would like our team to review."
+                                                   class="form-control" rows="4"
+                                                   maxlength="@ClaimFormModel.AdditionalInformationMaxLength"
+                                                   aria-describedby="additionalInfoCounter"
+                                                   @oninput="OnAdditionalInfoInput" />
+                                    <div id="additionalInfoCounter" class="char-counter">@AdditionalInfoRemaining characters remaining</div>
+                                    <ValidationMessage For="() => FormModel.AdditionalInformation" />
+                                </div>
+
+                                <div class="form-note full">
+                                    By submitting this form, you agree that RehabNavigator may contact you regarding this request.
+                                    Submitting information does not guarantee that a listing will be added or changed.
+                                </div>
+
                             </div>
+                        </EditForm>
+                    }
 
-                            <div class="field full">
-                                <label for="isListed">Is your facility already listed on RehabNavigator? *</label>
-                                <InputSelect id="isListed" @bind-Value="FormModel.IsFacilityListed" class="form-select">
-                                    <option value="">Select one</option>
-                                    <option value="Yes, my facility is already listed">Yes, my facility is already listed</option>
-                                    <option value="No, my facility is not listed yet">No, my facility is not listed yet</option>
-                                    <option value="I'm not sure">I'm not sure</option>
-                                </InputSelect>
-                                <ValidationMessage For="() => FormModel.IsFacilityListed" />
-                            </div>
-
-                            <div class="field full">
-                                <label for="facilityName">Facility Name *</label>
-                                <InputText id="facilityName" @bind-Value="FormModel.FacilityName" placeholder="Example Recovery Center" class="form-control" />
-                                <ValidationMessage For="() => FormModel.FacilityName" />
-                            </div>
-
-                            <div class="field full">
-                                <label for="facilityAddress">Facility Address</label>
-                                <InputText id="facilityAddress" @bind-Value="FormModel.FacilityAddress" placeholder="123 Main Street, Los Angeles, CA" class="form-control" />
-                                <ValidationMessage For="() => FormModel.FacilityAddress" />
-                            </div>
-
-                            <div class="field">
-                                <label for="facilityWebsite">Facility Website *</label>
-                                <InputText id="facilityWebsite" @bind-Value="FormModel.FacilityWebsite" placeholder="https://www.examplecenter.com" type="url" class="form-control" />
-                                <ValidationMessage For="() => FormModel.FacilityWebsite" />
-                            </div>
-
-                            <div class="field">
-                                <label for="facilityPhone">Facility Phone Number *</label>
-                                <InputText id="facilityPhone" @bind-Value="FormModel.FacilityPhone" placeholder="(555) 123-4567" type="tel" class="form-control" />
-                                <ValidationMessage For="() => FormModel.FacilityPhone" />
-                            </div>
-
-                            <div class="field">
-                                <label for="facilityEmail">Facility Email Address</label>
-                                <InputText id="facilityEmail" @bind-Value="FormModel.FacilityEmail" placeholder="admissions@examplecenter.com" type="email" class="form-control" />
-                                <ValidationMessage For="() => FormModel.FacilityEmail" />
-                            </div>
-
-                            <div class="field">
-                                <label for="levelOfCare">Primary Level of Care</label>
-                                <InputSelect id="levelOfCare" @bind-Value="FormModel.PrimaryLevelOfCare" class="form-select">
-                                    <option value="">Select one</option>
-                                    <option value="Detox">Detox</option>
-                                    <option value="Residential">Residential</option>
-                                    <option value="Inpatient">Inpatient</option>
-                                    <option value="PHP">PHP</option>
-                                    <option value="IOP">IOP</option>
-                                    <option value="Outpatient">Outpatient</option>
-                                    <option value="Virtual">Virtual</option>
-                                    <option value="Other">Other</option>
-                                </InputSelect>
-                                <ValidationMessage For="() => FormModel.PrimaryLevelOfCare" />
-                            </div>
-
-                            <div class="field">
-                                <label for="contactName">Your Name *</label>
-                                <InputText id="contactName" @bind-Value="FormModel.ContactName" placeholder="John Doe" class="form-control" />
-                                <ValidationMessage For="() => FormModel.ContactName" />
-                            </div>
-
-                            <div class="field">
-                                <label for="workEmail">Your Work Email *</label>
-                                <InputText id="workEmail" @bind-Value="FormModel.WorkEmail" placeholder="john.doe@examplecenter.com" type="email" class="form-control" />
-                                <ValidationMessage For="() => FormModel.WorkEmail" />
-                            </div>
-
-                            <div class="field">
-                                <label for="roleOrConnection">Your Role or Connection</label>
-                                <InputSelect id="roleOrConnection" @bind-Value="FormModel.RoleOrConnection" class="form-select">
-                                    <option value="">Select one</option>
-                                    <option value="Owner">Owner</option>
-                                    <option value="Executive Director">Executive Director</option>
-                                    <option value="Admissions">Admissions</option>
-                                    <option value="Marketing">Marketing</option>
-                                    <option value="Clinical Leadership">Clinical Leadership</option>
-                                    <option value="Facility Representative">Facility Representative</option>
-                                    <option value="Other">Other</option>
-                                </InputSelect>
-                                <ValidationMessage For="() => FormModel.RoleOrConnection" />
-                            </div>
-
-                            <div class="field">
-                                <label for="contactPhone">Your Phone Number</label>
-                                <InputText id="contactPhone" @bind-Value="FormModel.ContactPhone" placeholder="(555) 987-6543" type="tel" class="form-control" />
-                                <ValidationMessage For="() => FormModel.ContactPhone" />
-                            </div>
-
-                            <div class="field full">
-                                <label for="additionalInfo">Additional Information</label>
-                                <InputTextArea id="additionalInfo" @bind-Value="FormModel.AdditionalInformation"
-                                               placeholder="Briefly tell us what information you would like our team to review."
-                                               class="form-control" rows="4" />
-                                <ValidationMessage For="() => FormModel.AdditionalInformation" />
-                            </div>
-
-                            <div class="form-note full">
-                                By submitting this form, you agree that RehabNavigator may contact you regarding this request.
-                                Submitting information does not guarantee that a listing will be added or changed.
-                            </div>
-
-                        </div>
-                    </EditForm>
+                    @* CAPTCHA: rendered once by rnTurnstile.render (js/turnstile.js) when this component becomes interactive.
+                       It must stay OUTSIDE the EditForm: EditForm rebuilds its whole DOM subtree whenever FormModel is
+                       replaced (ResetForm on every modal open, and after a successful submit), which would orphan the widget.
+                       Keep this div empty: the widget's DOM belongs to Cloudflare, not to Blazor.
+                       After success it is hidden rather than removed, because the widget is only rendered once. *@
+                    <div class="mt-3" hidden="@(SuccessMessage is not null)" @ref="_turnstileEl"></div>
 
                 </div>
 
-                <div class="modal-foot">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-@*                     <button type="submit" form="claim-form" class="btn btn-primary rounded-2">Submit Facility Information</button>
- *@                    <button class="btn btn-primary-gradient" type="submit" form="claim-form" disabled="@isLoading">
-                        @if (isLoading)
-                        {
-                            <span>Sending...</span>
-                        }
-                        else
-                        {
-                            <span>Submit Facility Information</span>
-                        }
-                    </button>
+                @if (SuccessMessage is null)
+                {
+                    <div class="modal-foot">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+    @*                     <button type="submit" form="claim-form" class="btn btn-primary rounded-2">Submit Facility Information</button>
+     *@                    <button class="btn btn-primary-gradient" type="submit" form="claim-form" disabled="@isLoading">
+                            @if (isLoading)
+                            {
+                                <span>Sending...</span>
+                            }
+                            else
+                            {
+                                <span>Submit Facility Information</span>
+                            }
+                        </button>
                 
-                </div>
+                    </div>
+                }
 
             </div>
         </div>
@@ -171,36 +196,134 @@
 @code {
     private DotNetObjectReference<ClaimFormModalComponent>? _dotNetRef;
     private ClaimFormModel FormModel { get; set; } = new();
+
+    // Live textarea content, for the counter only. InputTextArea updates FormModel on change (blur), and writing
+    // to FormModel on every keystroke could push stale text back over what the user is still typing.
+    // Null means nothing was typed since the form was loaded or reset: the counter then uses FormModel.
+    private string? _additionalInfoDraft;
+
+    private int AdditionalInfoRemaining => Math.Max(0,
+        ClaimFormModel.AdditionalInformationMaxLength
+        - ((_additionalInfoDraft ?? FormModel.AdditionalInformation)?.Length ?? 0));
+
+    private void OnAdditionalInfoInput(ChangeEventArgs e) => _additionalInfoDraft = e.Value?.ToString();
+
     private string? SuccessMessage;
     private string? ErrorMessage;
 
     private bool isLoading = false;
     private bool isSuccess = false;
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+
+    private const string TurnstileAction = "claim_profile";
+    private ElementReference _turnstileEl;
+    private string? _turnstileWidgetId;
+    private string? _turnstileToken; // set only by the widget's callbacks via SetTurnstileToken
+    private bool _disposed;
+
+protected override async Task OnAfterRenderAsync(bool firstRender)
+{
+    Logger.LogInformation(
+        "Claim form OnAfterRenderAsync. FirstRender: {FirstRender}",
+        firstRender);
+
+    if (firstRender)
     {
-        if (firstRender)
+        _dotNetRef = DotNetObjectReference.Create(this);
+
+        Logger.LogInformation("Registering modal reset handler.");
+
+        await JS.InvokeVoidAsync(
+            "registerModalResetHandler", "ClaimModal", _dotNetRef);
+
+        Logger.LogInformation(
+            "Calling Turnstile render. SiteKey configured: {HasSiteKey}",
+            !string.IsNullOrWhiteSpace(TurnstileOptions.Value.SiteKey));
+
+        try
         {
-            _dotNetRef = DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("registerModalResetHandler", "ClaimModal", _dotNetRef);
+            _turnstileWidgetId = await JS.InvokeAsync<string?>(
+                "rnTurnstile.render",
+                _turnstileEl,
+                TurnstileOptions.Value.SiteKey,
+                TurnstileAction,
+                _dotNetRef);
+
+            Logger.LogInformation(
+                "Turnstile render completed. Widget ID received: {HasWidgetId}",
+                !string.IsNullOrWhiteSpace(_turnstileWidgetId));
+
+            if (_disposed)
+                await RemoveTurnstileAsync();
+        }
+        catch (Exception ex) when (
+            ex is JSException or JSDisconnectedException or TaskCanceledException)
+        {
+            Logger.LogWarning(
+                ex,
+                "Turnstile widget could not be rendered in the claim form.");
         }
     }
-
+}
+    // Called from js/turnstile.js: a new token on success, null when it expires, times out or errors.
     [JSInvokable]
-    public void ResetForm()
+    public void SetTurnstileToken(string? token) => _turnstileToken = token;
+
+    private async Task ResetTurnstileAsync()
+    {
+        if (_turnstileWidgetId is null) return;
+        try { await JS.InvokeVoidAsync("rnTurnstile.reset", _turnstileWidgetId); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+
+    private async Task RemoveTurnstileAsync()
+    {
+        if (_turnstileWidgetId is null) return;
+        var id = _turnstileWidgetId;
+        _turnstileWidgetId = null;
+        try { await JS.InvokeVoidAsync("rnTurnstile.remove", id); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+
+    // Called from js/modal-helpers.js on every 'show.bs.modal'.
+    [JSInvokable]
+    public async Task ResetForm()
     {
         FormModel = new();
+        _additionalInfoDraft = null;
         SuccessMessage = null;
         ErrorMessage = null;
         isLoading = false;
+
+        // Each opening needs a fresh CAPTCHA: the modal is only hidden on close, so the widget keeps its
+        // solved state and its token. Drop the held token, then reset the widget so Cloudflare issues a new challenge.
+        _turnstileToken = null;
         StateHasChanged();
+        await ResetTurnstileAsync();
     }
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
+        _disposed = true;
+        await RemoveTurnstileAsync();
         _dotNetRef?.Dispose();
     }
     private async Task HandleSubmit()
     {
         isLoading = true;
+
+        // CAPTCHA first: nothing below (DTO, either email) runs unless Cloudflare confirms the token.
+        // Tokens are single-use, so take this one and reset the widget for any later attempt.
+        var turnstileToken = _turnstileToken;
+        _turnstileToken = null;
+        var verified = await TurnstileVerifier.VerifyAsync(turnstileToken, TurnstileAction);
+        await ResetTurnstileAsync();
+        if (!verified)
+        {
+            ErrorMessage = "We couldn't verify that you're human. Please complete the security check and submit again.";
+            SuccessMessage = null;
+            isLoading = false;
+            return;
+        }
+
         try
         {
             var adminEmail = Config["Email:ToAdmin"];
@@ -235,12 +358,14 @@
             SuccessMessage = "Your request has been submitted. We'll be in touch soon!";
             ErrorMessage = null;
             FormModel = new();
+            _additionalInfoDraft = null;
             isLoading = false;
         }
         catch (Exception ex)
         {
             ErrorMessage = "Something went wrong. Please try again.";
             SuccessMessage = null;
+            isLoading = false;
         }
     }
 }

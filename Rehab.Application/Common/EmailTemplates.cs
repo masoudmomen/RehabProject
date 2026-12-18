@@ -12,23 +12,29 @@ namespace Rehab.Application.Common
 {
     public static class EmailTemplates
     {
+        private static string Enc(string? value) =>
+            System.Net.WebUtility.HtmlEncode(value ?? string.Empty);
+
+        private static string EncMultiline(string? value) =>
+            Enc(value).Replace("\r\n", "\n").Replace("\n", "<br/>");
+
         public static string BuildPaymentConfirmationEmailBody(string fname, string lName, string packageName, string centerName)
         {
+
             return $@"
         <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;'>
 
             <h2 style='color: #4a6fa5;'>Your Package Request Has Been Submitted</h2>
 
-            <p>Dear {fname} {lName},</p>
+            <p>Hi there,</p>
 
             <p>Thank you for your interest! Your package request has been successfully submitted.
             Our team will review your request and contact you shortly.</p>
 
             <div style='background-color: #f5f7fa; border-left: 4px solid #4a6fa5; padding: 15px; margin: 20px 0;'>
                 <h3 style='margin-top: 0;'>Request Summary</h3>
-                <p><strong>Package:</strong> {packageName}</p>
-        
-                <p><strong>Center Name:</strong> {centerName}</p>
+                <p><strong>Package:</strong> {Enc(packageName)}</p>
+
                 <p><strong>Submitted At:</strong> {DateTime.UtcNow:MMMM dd, yyyy HH:mm} UTC</p>
             </div>
 
@@ -53,13 +59,13 @@ namespace Rehab.Application.Common
         {
             return $@"
             <h2>New Package Request</h2>
-            <p><strong>Name:</strong> {fname}  {lName} </p>
-            <p><strong>Package:</strong> {packageName}</p>
-         
-            <p><strong>Center name:</strong> {centerName}</p>
-            <p><strong>Phone:</strong> {phone}</p>
-            <p><strong>Email:</strong> {email}</p>
-            <p><strong>Message:</strong> {message}</p>
+            <p><strong>Name:</strong> {Enc(fname)}  {Enc(lName)} </p>
+            <p><strong>Package:</strong> {Enc(packageName)}</p>
+
+            <p><strong>Center name:</strong> {Enc(centerName)}</p>
+            <p><strong>Phone:</strong> {Enc(phone)}</p>
+            <p><strong>Email:</strong> {Enc(email)}</p>
+            <p><strong>Message:</strong> {EncMultiline(message)}</p>
             <p><strong>Date:</strong> {DateTime.UtcNow}</p>
         ";
         }
@@ -81,7 +87,7 @@ namespace Rehab.Application.Common
                     <p style='margin: 10px 0 0; font-size: 16px; color: #2e7d32; font-weight: bold;'>Your payment was successful!</p>
                 </div>
 
-                <p>Dear {fname} ,</p>
+                <p>Dear {Enc(fname)} ,</p>
                 <p style='color: #555; line-height: 1.7;'>
                  <b>  Welcome to RehabNavigator! </b>
 
@@ -153,7 +159,7 @@ namespace Rehab.Application.Common
                     <p style='margin: 10px 0 0; font-size: 16px; color: #2e7d32; font-weight: bold;'>Your payment was successful!</p>
                 </div>
 
-                <p>Dear {fname} ,</p>
+                <p>Dear {Enc(fname)} ,</p>
                 <p style='color: #555; line-height: 1.7;'>
                  <b>  Welcome to RehabNavigator! </b>
 
@@ -235,15 +241,15 @@ namespace Rehab.Application.Common
             <table style='width: 100%; border-collapse: collapse; font-size: 14px;'>
                 <tr>
                     <td style='padding: 6px 0; color: #777;'>Name</td>
-                    <td style='padding: 6px 0; text-align: right; color: #333; font-weight: bold;'>{payerFullName}</td>
+                    <td style='padding: 6px 0; text-align: right; color: #333; font-weight: bold;'>{Enc(payerFullName)}</td>
                 </tr>
                 <tr style='border-top: 1px solid #e0e0e0;'>
                     <td style='padding: 6px 0; color: #777;'>Email</td>
-                    <td style='padding: 6px 0; text-align: right; color: #333;'>{payerEmail}</td>
+                    <td style='padding: 6px 0; text-align: right; color: #333;'>{Enc(payerEmail)}</td>
                 </tr>
                 <tr style='border-top: 1px solid #e0e0e0;'>
                     <td style='padding: 6px 0; color: #777;'>Phone</td>
-                    <td style='padding: 6px 0; text-align: right; color: #333;'>{payerPhone}</td>
+                    <td style='padding: 6px 0; text-align: right; color: #333;'>{Enc(payerPhone)}</td>
                 </tr>
             </table>
         </div>
@@ -291,18 +297,18 @@ namespace Rehab.Application.Common
 
             return $@"
             <h2>Contact Us | Advertise With Us</h2>
-            <p><strong>Facility:</strong> {model.FacilityName}</p>
-            <p><strong>Contact:</strong> {model.ContactName}</p>
-            <p><strong>Email:</strong> {model.Email}</p>
-            <p><strong>Topic:</strong> {model.HelpTopic}</p>
-            <p><strong>Message:</strong> {model.Message}</p>
+            <p><strong>Facility:</strong> {Enc(model.FacilityName)}</p>
+            <p><strong>Contact:</strong> {Enc(model.ContactName)}</p>
+            <p><strong>Email:</strong> {Enc(model.Email)}</p>
+            <p><strong>Topic:</strong> {Enc(model.HelpTopic)}</p>
+            <p><strong>Message:</strong> {EncMultiline(model.Message)}</p>
             ";
         }
         public static string BuildAdvertiseContactConfirmationBody(string contactName)
         {
             return $@"
             <div style=""font-family:sans-serif; max-width:600px; margin:auto;"">
-                <h2 style=""color:#2c3e50;"">Thank you, {contactName}!</h2>
+                <h2 style=""color:#2c3e50;"">Thank you for reaching out!</h2>
                 <p>We've received your request and will get back to you shortly.</p>
                 <p>If you have any urgent questions, feel free to reply to this email.</p>
                 <br/>
@@ -313,14 +319,9 @@ namespace Rehab.Application.Common
         }
         public static string BuildContactUsConfirmationBody(string? fullName)
         {
-            var firstName = fullName?.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-            var greeting = string.IsNullOrWhiteSpace(firstName)
-                ? "Hi there,"
-                : $"Hi {System.Net.WebUtility.HtmlEncode(firstName)},";
-
             return $@"
             <div style=""font-family:sans-serif; max-width:600px; margin:auto;"">
-                <p>{greeting}</p>
+                <p>Hi there,</p>
                 <p>Thanks so much for reaching out to RehabNavigator! We’re happy to hear from you and appreciate you taking the time to connect with us.</p>
                 <p>We’ve received your message, and a member of our team will be in touch soon. We look forward to learning more about how we can help!</p>
                 <p>Warmly,</p>
@@ -334,7 +335,7 @@ namespace Rehab.Application.Common
                 string.IsNullOrWhiteSpace(value) ? "" : $@"
                     <tr>
                         <td style=""padding:6px 12px; color:#666; font-size:13px; white-space:nowrap;"">{label}</td>
-                        <td style=""padding:6px 12px; font-size:13px;"">{value}</td>
+                        <td style=""padding:6px 12px; font-size:13px;"">{Enc(value)}</td>
                     </tr>";
 
             return $@"
@@ -373,12 +374,12 @@ namespace Rehab.Application.Common
                     {(!string.IsNullOrWhiteSpace(dto.AdditionalInformation) ? $@"
                     <div style=""background:#f0f4f8; border-left:4px solid #2c3e50; padding:12px 16px; margin:20px 0; border-radius:0 6px 6px 0;"">
                         <p style=""margin:0 0 6px; font-size:13px; color:#666;"">Additional Information</p>
-                        <p style=""margin:0; font-size:13px;"">{dto.AdditionalInformation}</p>
+                        <p style=""margin:0; font-size:13px;"">{EncMultiline(dto.AdditionalInformation)}</p>
                     </div>" : "")}
 
                     <p style=""font-size:13px; color:#666;"">
                         To respond to this request, reply directly to 
-                        <a href=""mailto:{dto.WorkEmail}"">{dto.WorkEmail}</a>.
+                        <a href=""mailto:{Enc(dto.WorkEmail)}"">{Enc(dto.WorkEmail)}</a>.
                     </p>
                 </div>";
         }
@@ -399,7 +400,7 @@ namespace Rehab.Application.Common
             <p style='margin: 10px 0 0; font-size: 16px; color: #c62828; font-weight: bold;'>Your subscription has been canceled</p>
         </div>
 
-        <p>Dear {fname},</p>
+        <p>Dear {Enc(fname)},</p>
         <p style='color: #555; line-height: 1.7;'>
             We're writing to confirm that your subscription for the <b>{packageName}</b> package has been successfully canceled.
             <br/>
@@ -449,21 +450,59 @@ namespace Rehab.Application.Common
         {
             var phoneRow = string.IsNullOrWhiteSpace(model.Phone)
                 ? string.Empty
-                : $"<p><strong>Phone:</strong> {model.Phone}</p>";
+                : $"<p><strong>Phone:</strong> {Enc(model.Phone)}</p>";
 
             var facilityRow = string.IsNullOrWhiteSpace(model.FacilityName)
                 ? string.Empty
-                : $"<p><strong>Facility:</strong> {model.FacilityName}</p>";
+                : $"<p><strong>Facility:</strong> {Enc(model.FacilityName)}</p>";
 
             return $@"
     <h2>Contact Us | General Inquiry</h2>
-    <p><strong>Inquiry Type:</strong> {model.InquiryType}</p>
-    <p><strong>Name:</strong> {model.Name}</p>
-    <p><strong>Email:</strong> {model.Email}</p>
+    <p><strong>Inquiry Type:</strong> {Enc(model.InquiryType)}</p>
+    <p><strong>Name:</strong> {Enc(model.Name)}</p>
+    <p><strong>Email:</strong> {Enc(model.Email)}</p>
     {phoneRow}
     {facilityRow}
-    <p><strong>Message:</strong> {model.Message}</p>
+    <p><strong>Message:</strong> {EncMultiline(model.Message)}</p>
     ";
+        }
+
+        public static string BuildPaymentEmailBody(string firstName, string packageName, string billingType ,string paymentToken, string packagePrice)
+        {
+            string paymentUrl = "http://rehabnavigator.com/packages/pay/" + paymentToken;
+
+            return $@"
+       <!DOCTYPE html>
+       <html>
+       <body style='font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: auto; padding: 20px;'>
+           <h2 style='color: #2c7be5;'>RehabNavigator</h2>
+           <p>Hi {Enc(firstName)},</p>
+           <p>Thank you for your interest in <strong>{packageName}</strong>.</p>
+           <p>Your personalized payment link has been created and is ready for you to complete your purchase.
+           Simply click the button below to proceed:</p>
+           <div style='text-align: center; margin: 30px 0;'>
+               <a href='{paymentUrl}'
+                  style='background-color: #2c7be5; color: white; padding: 14px 28px;
+                         text-decoration: none; border-radius: 6px; font-size: 16px;'>
+                   Complete Your Purchase
+               </a>
+           </div>
+
+           <hr style='border: none; border-top: 1px solid #eee; margin: 20px 0;' />
+           <p><strong>Package Name:</strong><br/>
+           •   {packageName}<br/>
+           </p>
+           <p><strong>Billing Type:</strong><br/>
+           •   {billingType}<br/>
+           </p>
+           <p><strong>Price:</strong><br/>
+           •   {packagePrice}<br/>
+           </p>
+           <p>If you have any questions or run into any issues, don't hesitate to reach out to our support team.</p>
+           <p>Warm regards,<br/>
+           <strong>RehabNavigator Support Team</strong></p>
+       </body>
+       </html>";
         }
 
 

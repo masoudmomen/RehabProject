@@ -59,9 +59,9 @@ namespace Rehab.Application.PaymentLinks
             await _context.SaveChangesAsync();
             //"masoudmomen@hotmail.com",
             await _email.SendEmailAsync(
-                 to: [request.Data!.Email,"maryam.s.nabavi@gmail.com", "masoudmomen@hotmail.com", "maghsoudloo.h.a@gmail.com"],
+                 to: [request.Data!.Email],
                  subject: "Your Payment Link is Ready",
-                 body: BuildPaymentEmailBody(request.Data.FirstName,
+                 body: EmailTemplates.BuildPaymentEmailBody(request.Data.FirstName,
                  request.Data.PackageType.ToString(), request.Data.BillingType.ToString(),
                  token, paymentLink.Amount.ToString())
             );
@@ -163,45 +163,6 @@ namespace Rehab.Application.PaymentLinks
 
             return BaseDto<bool>.SuccessResult(true, "All payment links for this request deleted");
 
-        }
-
-
-        private string BuildPaymentEmailBody(string firstName, string packageName, string billingType ,string paymentToken, string packagePrice)
-        {
-            string paymentUrl = "http://rehabnavigator.com/packages/pay/" + paymentToken;
-
-            return $@"
-       <!DOCTYPE html>
-       <html>
-       <body style='font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: auto; padding: 20px;'>
-           <h2 style='color: #2c7be5;'>RehabNavigator</h2>
-           <p>Hi {firstName},</p>
-           <p>Thank you for your interest in <strong>{packageName}</strong>.</p>
-           <p>Your personalized payment link has been created and is ready for you to complete your purchase.
-           Simply click the button below to proceed:</p>
-           <div style='text-align: center; margin: 30px 0;'>
-               <a href='{paymentUrl}'
-                  style='background-color: #2c7be5; color: white; padding: 14px 28px;
-                         text-decoration: none; border-radius: 6px; font-size: 16px;'>
-                   Complete Your Purchase
-               </a>
-           </div>
- 
-           <hr style='border: none; border-top: 1px solid #eee; margin: 20px 0;' />
-           <p><strong>Package Name:</strong><br/>
-           •   {packageName}<br/>
-           </p>
-           <p><strong>Billing Type:</strong><br/>
-           •   {billingType}<br/>
-           </p>
-           <p><strong>Price:</strong><br/>
-           •   {packagePrice}<br/>
-           </p>
-           <p>If you have any questions or run into any issues, don't hesitate to reach out to our support team.</p>
-           <p>Warm regards,<br/>
-           <strong>RehabNavigator Support Team</strong></p>
-       </body>
-       </html>";
         }
 
     }

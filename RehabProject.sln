@@ -29,6 +29,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Rehab.EndPoint.Web", "Rehab
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Common", "Common\Common.csproj", "{E15E491A-E872-91D8-DF7A-CA59C792F064}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RehabNavigator.Tests", "RehabNavigator.Tests\RehabNavigator.Tests.csproj", "{A4234D52-3334-45F7-BCDD-A0BD66C735FF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -63,6 +65,10 @@ Global
 		{E15E491A-E872-91D8-DF7A-CA59C792F064}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E15E491A-E872-91D8-DF7A-CA59C792F064}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E15E491A-E872-91D8-DF7A-CA59C792F064}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A4234D52-3334-45F7-BCDD-A0BD66C735FF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A4234D52-3334-45F7-BCDD-A0BD66C735FF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A4234D52-3334-45F7-BCDD-A0BD66C735FF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A4234D52-3334-45F7-BCDD-A0BD66C735FF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -78,6 +84,7 @@ Global
 		{C85563AD-5F95-4A58-8D02-066EE8ABFA08} = {8FAF6D81-1C9A-45AF-9682-28333A0BBD24}
 		{743C5EF8-695E-4DFE-A105-F6EEF37F7F95} = {8FAF6D81-1C9A-45AF-9682-28333A0BBD24}
 		{E15E491A-E872-91D8-DF7A-CA59C792F064} = {FA1CE249-B11F-4CD1-93A6-6FABE7504006}
+		{A4234D52-3334-45F7-BCDD-A0BD66C735FF} = {B2CDD28B-A8FB-4A90-9DAB-A22D40A72C06}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {FB3980ED-F12D-4F78-9009-EEFB8E3F96A7}

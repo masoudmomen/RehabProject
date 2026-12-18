@@ -4,8 +4,13 @@
 @using Rehab.EndPoint.Web.ViewModels
 @using Rehab.Application.Common
 @using static Rehab.Application.Common.EmailTemplates
+@using Rehab.Application.Turnstile
+@using Rehab.Infrastructure.Settings
+@using Microsoft.Extensions.Options
 @inject IEmailService EmailService
 @inject IConfiguration Config
+@inject ITurnstileVerifier TurnstileVerifier
+@inject IOptions<TurnstileSettings> TurnstileOptions
 
 
 @using Rehab.Application.Seo
@@ -58,7 +63,7 @@
 
         <div style="max-width:820px" class="mx-auto">
             <div class="row g-3">
-                 <EditForm Model="FormModel" OnValidSubmit="HandleSubmit" method="post" Enhance FormName="advertise-contact-form">
+                 <EditForm Model="FormModel" OnValidSubmit="HandleSubmit" method="post" FormName="advertise-contact-form">
                     <DataAnnotationsValidator />
 
                     <div class="row g-3">
@@ -90,6 +95,10 @@
                         <div class="col-12">
                             <label class="form-label fw-bold small" style="color:var(--adv-dark)">Message (Optional)</label>
                             <InputTextArea @bind-Value="FormModel.Message" class="form-control" rows="4" placeholder="Briefly tell us what you need." />
+                        </div>
+                        <!-- CAPTCHA: rendered by js/turnstile.js; it adds the cf-turnstile-response field to this form -->
+                        <div class="col-12">
+                            <div class="rn-turnstile" data-sitekey="@TurnstileOptions.Value.SiteKey" data-action="@TurnstileAction"></div>
                         </div>
                         <div class="col-12">
                             @if (SuccessMessage is not null)
@@ -242,10 +251,27 @@
     [SupplyParameterFromForm]
     private AdvertiseContactModel FormModel { get; set; } = new();
 
+    private const string TurnstileAction = "advertise";
     private string? SuccessMessage;
     private string? ErrorMessage;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
     private async Task HandleSubmit()
     {
+        // CAPTCHA first: nothing below (DTO, either email) runs unless Cloudflare confirms the token.
+        // The page re-renders after this POST, so the widget issues a fresh token for a retry.
+        var turnstileToken = HttpContext?.Request.HasFormContentType == true
+            ? HttpContext.Request.Form["cf-turnstile-response"].ToString()
+            : null;
+        if (!await TurnstileVerifier.VerifyAsync(turnstileToken, TurnstileAction, HttpContext?.RequestAborted ?? default))
+        {
+            ErrorMessage = "We couldn't verify that you're human. Please complete the security check and send your message again.";
+            SuccessMessage = null;
+            return;
+        }
+
         try
         {
             var adminEmail = Config["Email:ToAdmin"];

@@ -9,6 +9,8 @@
 @using Rehab.Application.Stripe
 @using AutoMapper
 @using Rehab.Domain.Packages.Enums
+@using Microsoft.Extensions.Logging
+@inject ILogger<PackagesModalComponent> Logger
 @inject NavigationManager Navigation
 @inject IEmailService EmailService
 @inject IOptions<PaymentLinksOptions> PaymentLinksOptions
@@ -18,6 +20,12 @@
 @inject IPackagePricingService PackagePricingService
 @inject IStripeService StripeService
 @inject IMapper mapper
+@using Rehab.Application.Turnstile
+@using Rehab.Infrastructure.Settings
+@inject ITurnstileVerifier TurnstileVerifier
+@inject IOptions<TurnstileSettings> TurnstileOptions
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 @if (Visible)
 {
     <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
@@ -51,6 +59,8 @@
                                 <span class="plan-summary__period">/@BillingType</span>
                             </div>
                         </div>
+
+             
 
                         <EditForm Model="model" OnValidSubmit="SubmitAsync">
                             <DataAnnotationsValidator />
@@ -94,6 +104,14 @@
                                     <p class="info-text">After submitting, our team will review your request and send a secure payment link to your email within 1 business day.</p>
                                 </div>
                             }
+                            @* CAPTCHA: rendered by rnTurnstile.render (js/turnstile.js) each time this form view appears
+                               (see OnAfterRenderAsync) and removed when it disappears. Must stay in the form view
+                               (HostShouldExist), and kept empty: the widget's DOM belongs to Cloudflare, not to Blazor. *@
+                            <div class="mb-3" @ref="_turnstileEl"></div>
+                            @if (ErrorMessage is not null)
+                            {
+                                <div class="alert alert-danger">@ErrorMessage</div>
+                            }
                             <button class="btn-submit" type="submit" disabled="@isLoading">
                                 @if (isLoading)
                                 {
@@ -122,7 +140,6 @@
                                 Thank you for your interest in <strong>@PackageType.ToString()</strong><br />
                                 We will contact you soon.
                             </p>
-
                             <button class="btn-pkg" @onclick="Close">
                                 Close
                             </button>
@@ -147,8 +164,102 @@
     private PackageRequestViewModel model = new();
     private bool isLoading = false;
     private bool isSuccess = false;
+    private string? ErrorMessage;
     private decimal price = 0;
     private decimal amount;
+
+    // ---- Cloudflare Turnstile (one shared action for Essential, Premium and Enterprise) ----
+    private const string TurnstileAction = "package_request";
+    private DotNetObjectReference<PackagesModalComponent>? _dotNetRef;
+    private ElementReference _turnstileEl;
+    private string? _turnstileWidgetId;
+    private string? _turnstileToken;   // set only by the widget's callbacks via SetTurnstileToken
+    private bool _hostRendered;        // whether the widget host div was in the last render
+    private int _hostGeneration;       // bumped whenever the host appears or disappears
+    private bool _disposed;
+
+    // The host exists only while the form view is shown: Visible && !isSuccess.
+    private bool HostShouldExist => Visible && !isSuccess;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            _dotNetRef = DotNetObjectReference.Create(this);
+
+        if (HostShouldExist && !_hostRendered)
+        {
+            // Host just appeared (modal opened): render exactly one widget for this appearance.
+            _hostRendered = true;
+            await RenderTurnstileAsync(++_hostGeneration);
+        }
+        else if (!HostShouldExist && _hostRendered)
+        {
+            // Host just disappeared (closed, or Enterprise success view): drop the widget and its token.
+            _hostRendered = false;
+            _hostGeneration++; // invalidates a render that may still be in flight
+            _turnstileToken = null;
+            await RemoveTurnstileAsync();
+        }
+    }
+
+    private async Task RenderTurnstileAsync(int generation)
+    {
+        string? id;
+        try
+        {
+            id = await JS.InvokeAsync<string?>(
+                "rnTurnstile.render", _turnstileEl, TurnstileOptions.Value.SiteKey, TurnstileAction, _dotNetRef);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
+        {
+            // Submissions then fail closed (no token) and show the CAPTCHA error message.
+            Logger.LogWarning(ex, "Turnstile widget could not be rendered in the package request modal.");
+            return;
+        }
+
+        if (generation != _hostGeneration || _disposed)
+        {
+            // The modal closed/reopened or the component was disposed while Cloudflare was loading:
+            // this widget is stale, so remove it instead of keeping it.
+            await RemoveTurnstileByIdAsync(id);
+            return;
+        }
+        _turnstileWidgetId = id;
+    }
+
+    // Called from js/turnstile.js: a new token on success, null when it expires, times out or errors.
+    [JSInvokable]
+    public void SetTurnstileToken(string? token) => _turnstileToken = token;
+
+    private async Task ResetTurnstileAsync()
+    {
+        if (_turnstileWidgetId is null) return;
+        try { await JS.InvokeVoidAsync("rnTurnstile.reset", _turnstileWidgetId); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+
+    private async Task RemoveTurnstileAsync()
+    {
+        var id = _turnstileWidgetId;
+        _turnstileWidgetId = null;
+        await RemoveTurnstileByIdAsync(id);
+    }
+
+    private async Task RemoveTurnstileByIdAsync(string? id)
+    {
+        if (id is null) return;
+        try { await JS.InvokeVoidAsync("rnTurnstile.remove", id); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _hostGeneration++;
+        _turnstileToken = null;
+        await RemoveTurnstileAsync();
+        _dotNetRef?.Dispose();
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -167,64 +278,99 @@
     {
 
         isLoading = true;
-        model.PackageType = PackageType;
-        model.BillingType = BillingType;
-        string admin = Config["Email:ToAdmin"];
-        if (string.IsNullOrWhiteSpace(model.FirstName) ||
-            string.IsNullOrWhiteSpace(model.Email))
+        ErrorMessage = null;
+        int? savedRequestId = null;
+        var navigating = false;
+        try
         {
-
-            isLoading = false;
-            return;
-        }
-
-        var requestDto = mapper.Map<PackageRequestDto>(model);
-        var addResult = PackageService.Add(requestDto);
-        var packageRequest = addResult.Data;
-        if (!addResult.Success)
-        {
-            isLoading = false;
-            return;
-        }
-        if (PackageType == PackageType.Enterprise)
-        {
-            if (!string.IsNullOrWhiteSpace(admin))
+            // CAPTCHA first: nothing below (PackageService.Add, emails, payment link) runs unless
+            // Cloudflare confirms the token. Tokens are single-use: take it, then reset the widget so a
+            // retry gets a fresh one. `finally` re-enables the button on this path too.
+            var turnstileToken = _turnstileToken;
+            _turnstileToken = null;
+            var verified = await TurnstileVerifier.VerifyAsync(turnstileToken, TurnstileAction);
+            await ResetTurnstileAsync();
+            if (!verified)
             {
-                await EmailService.SendEmailAsync(
-                    to: [admin, "maghsoudloo.h.a@gmail.com", "maryam.s.nabavi@gmail.com", "masoudmomen@hotmail.com","Brian@rehabnavigator.com"],
-                    subject: "New Package Request",
-                    body: EmailTemplates.BuildPaymentConfirmationAdminEmailBody(model.FirstName, model.LastName, PackageType.ToString(), model.PhoneNumber, model.Email, model.CenterName, model.Message)
-                );
-                await EmailService.SendEmailAsync(
-                    to: [model.Email, "masoudmomen@hotmail.com", "maryam.s.nabavi@gmail.com"],
-                    subject: "Your Package Request Has Been Received – RehabNavigator",
-                    body: EmailTemplates.BuildPaymentConfirmationEmailBody(model.FirstName, model.LastName, PackageType.ToString(), model.CenterName)
-                );
+                ErrorMessage = "We couldn't verify that you're human. Please complete the security check and submit again.";
+                return;
             }
-            isLoading = false;
-            isSuccess = true;
-        }
-        else if (PackageType == PackageType.Premium || PackageType == PackageType.Essential)
-        {
-            if (packageRequest != null)
+
+            model.PackageType = PackageType;
+            model.BillingType = BillingType;
+            string admin = Config["Email:ToAdmin"];
+            if (string.IsNullOrWhiteSpace(model.FirstName) ||
+                string.IsNullOrWhiteSpace(model.Email))
             {
-                       
-            
-                PaymentLinkDto paymentLink = new PaymentLinkDto();
-                paymentLink.PackageRequestId = packageRequest.Id;
-                paymentLink.LinkExpiresAt = DateTime.Now.AddDays(3);
-                paymentLink.Amount = amount;
-                // paymentLink.StripeCustomerId = customer.Id;
-                var result = await PaymentLinkService.CreateAsync(paymentLink);
-                if (result.Data != null)
+                return;
+            }
+
+            var requestDto = mapper.Map<PackageRequestDto>(model);
+            var addResult = PackageService.Add(requestDto);
+            var packageRequest = addResult.Data;
+            if (!addResult.Success)
+            {
+                ErrorMessage = "We couldn't submit your request. Please try again.";
+                return;
+            }
+            savedRequestId = packageRequest?.Id;
+            if (PackageType == PackageType.Enterprise)
+            {
+                if (!string.IsNullOrWhiteSpace(admin))
                 {
-                    var token = result.Data.Token;
-                    var displayPaymentUrl = PaymentLinkAddressBuilder.BuildCustomerPayPageUrl(
-                                PaymentLinksOptions.Value.PublicWebBaseUrl,
-                                token);
-                    Navigation.NavigateTo(displayPaymentUrl);
+                    await EmailService.SendEmailAsync(
+                        to: [admin, "maghsoudloo.h.a@gmail.com", "maryam.s.nabavi@gmail.com", "masoudmomen@hotmail.com","Brian@rehabnavigator.com"],
+                        subject: "New Package Request",
+                        body: EmailTemplates.BuildPaymentConfirmationAdminEmailBody(model.FirstName, model.LastName, PackageType.ToString(), model.PhoneNumber, model.Email, model.CenterName, model.Message)
+                    );
+                    await EmailService.SendEmailAsync(
+                        to: [model.Email],
+                        subject: "Your Package Request Has Been Received – RehabNavigator",
+                        body: EmailTemplates.BuildPaymentConfirmationEmailBody(model.FirstName, model.LastName, PackageType.ToString(), model.CenterName)
+                    );
+                }
+                isSuccess = true;
+            }
+            else if (PackageType == PackageType.Premium || PackageType == PackageType.Essential)
+            {
+                if (packageRequest != null)
+                {
+
+
+                    PaymentLinkDto paymentLink = new PaymentLinkDto();
+                    paymentLink.PackageRequestId = packageRequest.Id;
+                    paymentLink.LinkExpiresAt = DateTime.Now.AddDays(3);
+                    paymentLink.Amount = amount;
+                    // paymentLink.StripeCustomerId = customer.Id;
+                    var result = await PaymentLinkService.CreateAsync(paymentLink);
+                    if (result.Data != null)
+                    {
+                        var token = result.Data.Token;
+                        var displayPaymentUrl = PaymentLinkAddressBuilder.BuildCustomerPayPageUrl(
+                                    PaymentLinksOptions.Value.PublicWebBaseUrl,
+                                    token);
+                        navigating = true;
+                        Navigation.NavigateTo(displayPaymentUrl);
+                    }
                 }
             }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Package request submission failed for {PackageType}. Saved request id: {RequestId}", PackageType, savedRequestId);
+
+            if (savedRequestId is null)
+                ErrorMessage = "We couldn't submit your request. Please try again.";
+            else if (PackageType == PackageType.Enterprise)
+                ErrorMessage = "Your request was received, but we couldn't send the confirmation email. Please don't submit it again. If you don't hear from us within 1 business day, please contact us.";
+            else
+                ErrorMessage = "Your request was received, but we couldn't prepare your payment link right now. Please don't submit it again. Contact us and we'll send you the link.";
+        }
+        finally
+        {
+            // Keep the button disabled while navigating to the payment page.
+            if (!navigating)
+                isLoading = false;
         }
     }
 
@@ -241,6 +387,7 @@
     private async Task Close()
     {
         isSuccess = false;
+        ErrorMessage = null;
         model = new();
 
         await VisibleChanged.InvokeAsync(false);

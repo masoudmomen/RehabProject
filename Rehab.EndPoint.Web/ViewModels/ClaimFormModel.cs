@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Rehab.EndPoint.Web.Helpers;
 
 namespace Rehab.EndPoint.Web.ViewModels
 {
@@ -14,10 +15,18 @@ namespace Rehab.EndPoint.Web.ViewModels
         [MaxLength(500)]
         public string? FacilityAddress { get; set; }
 
+        // Normalized on set (server-side, when Blazor binds the input), so validation below always sees
+        // the final value: "example.com" becomes "https://example.com", and MaxLength counts the prefix.
+        private string? _facilityWebsite;
+
         [Required(ErrorMessage = "Facility website is required.")]
         [Url(ErrorMessage = "Please enter a valid URL.")]
         [MaxLength(300)]
-        public string? FacilityWebsite { get; set; }
+        public string? FacilityWebsite
+        {
+            get => _facilityWebsite;
+            set => _facilityWebsite = UrlNormalizer.NormalizeWebsiteUrl(value);
+        }
 
         [Required(ErrorMessage = "Facility phone number is required.")]
         [Phone(ErrorMessage = "Please enter a valid phone number.")]
@@ -45,7 +54,10 @@ namespace Rehab.EndPoint.Web.ViewModels
         [MaxLength(50)]
         public string? ContactPhone { get; set; }
 
-        [MaxLength(1000)]
+        // Single source for the limit: also drives the textarea's maxlength and its remaining-characters counter.
+        public const int AdditionalInformationMaxLength = 1000;
+
+        [MaxLength(AdditionalInformationMaxLength)]
         public string? AdditionalInformation { get; set; }
     }
 }

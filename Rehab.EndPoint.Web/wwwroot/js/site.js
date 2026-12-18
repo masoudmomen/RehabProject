@@ -100,12 +100,12 @@ window.bootstrap.Lightbox = {
         strip.scrollTo({ left: strip.scrollLeft + offset, behavior: 'smooth' });
     });
 
-    // Mobile only: following a link in the "Find Treatment By" mega menu closes the mega menu
-    // and the hamburger panel, since Blazor navigation doesn't re-render the navbar.
-    // Skips tel:/mailto:, in-page "#" links, new-tab links and clicks that were cancelled.
+    // Following a link in the "Find Treatment By" mega menu closes the mega menu (and, on mobile,
+    // the hamburger panel), since Blazor navigation keeps the navbar instead of reloading it.
+    // Skips tel:/mailto:, in-page "#" links and new-tab links/clicks.
+    // Don't check e.defaultPrevented here: Blazor has already cancelled the click to navigate itself.
     document.addEventListener('click', function (e) {
-        if (window.innerWidth > 991.98 || e.defaultPrevented || e.button !== 0
-            || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
             return;
         }
 
@@ -123,6 +123,15 @@ window.bootstrap.Lightbox = {
         const navItem = link.closest('#treatment-by-nav-item');
         if (navItem) {
             setMegaMenuOpen(navItem, false);
+
+            // The pointer is still over the menu, so :hover alone would keep it open (desktop).
+            // Turn hover-to-open off until the pointer has left.
+            if (navItem.matches(':hover')) {
+                navItem.classList.add('mega-hover-off');
+                navItem.addEventListener('mouseleave', function () {
+                    navItem.classList.remove('mega-hover-off');
+                }, { once: true });
+            }
         }
 
         const panel = document.getElementById('navbarNav');
@@ -219,7 +228,8 @@ scrollBtn.style.display = "none";
 //Handle Sidebar on Mobile
 function handleMobile() {
     const toggle = document.getElementById('sidebarToggle');
-    if (window.innerWidth <= 768) {
+
+    if (toggle && window.innerWidth <= 768) {
         toggle.checked = true;
     }
 }

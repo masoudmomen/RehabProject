@@ -17,6 +17,7 @@ using Rehab.Application.Subscriptions;
 using Rehab.Application.SubstancesWeTreat;
 using Rehab.Application.Tags;
 using Rehab.Application.Treatments;
+using Rehab.Application.Turnstile;
 using Rehab.Application.WhoWeTreat;
 using Rehab.EndPoint.AdminPanel.CommonService;
 using Rehab.EndPoint.Web.Components;
@@ -27,6 +28,7 @@ using Rehab.EndPoint.Web.MappingProfile;
 using Rehab.Infrastructure.Settings;
 using Rehab.Infrastructure.Stripe;
 using Rehab.Infrastructure.Subscriptions;
+using Rehab.Infrastructure.Turnstile;
 using Rehab.Persistence.Contexts;
 using System;
 
@@ -78,6 +80,15 @@ builder.Services.AddTransient<IBlogPostService, BlogService>();
 builder.Services.AddTransient<IBlogTagService,BlogTagService>();
 builder.Services.AddTransient<IBlogTopicService,BlogTopicService>();
 builder.Services.AddHttpContextAccessor();
+
+// Cloudflare Turnstile: outside Development the app refuses to start without both keys.
+builder.Services.AddOptions<TurnstileSettings>()
+    .Bind(builder.Configuration.GetSection(TurnstileSettings.SectionName))
+    .Validate(s => builder.Environment.IsDevelopment() ||
+                   (!string.IsNullOrWhiteSpace(s.SiteKey) && !string.IsNullOrWhiteSpace(s.SecretKey)),
+              "Turnstile:SiteKey and Turnstile:SecretKey must be configured.")
+    .ValidateOnStart();
+builder.Services.AddHttpClient<ITurnstileVerifier, TurnstileVerifier>(client => client.Timeout = TurnstileVerifier.HttpTimeout);
 #endregion
 
 

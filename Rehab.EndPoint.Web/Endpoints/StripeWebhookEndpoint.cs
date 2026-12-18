@@ -77,7 +77,7 @@ namespace Rehab.EndPoint.Web.Endpoints
                                     packageRequest.ChangeStatus(linkResult.Data.PackageRequestId, "Paid");
 
                                     await email.SendEmailAsync(
-                                       [request!.Data!.Email, "maryam.s.nabavi@gmail.com", "masoudmomen@hotmail.com"],
+                                       [request!.Data!.Email],
                                        "Subscription Payment Confirmation",
                                        EmailTemplates.BuildSubscriptionSuccessEmailBody(
                                            request.Data.FirstName, linkResult.Data, request.Data.PackageType.ToString())
@@ -108,7 +108,7 @@ namespace Rehab.EndPoint.Web.Endpoints
                                 await paymentLink.UpdateAsync(linkResult.Data);
                                 packageRequest.ChangeStatus(linkResult.Data.PackageRequestId, "Paid");
                                 await email.SendEmailAsync(
-                                    [request!.Data!.Email, "maryam.s.nabavi@gmail.com", "masoudmomen@hotmail.com"],
+                                    [request!.Data!.Email],
                                     "Premium Payment Confirmation",
                                     EmailTemplates.BuildPaymentSuccessEmailBody(request.Data.FirstName, linkResult.Data, request.Data.PackageType.ToString())
                                  );

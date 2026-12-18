@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyVersion>8.0.413</AssemblyVersion>
     <FileVersion>8.0.413</FileVersion>
+    <UserSecretsId>6383c2d9-2076-4448-ad87-281ed43d4c17</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

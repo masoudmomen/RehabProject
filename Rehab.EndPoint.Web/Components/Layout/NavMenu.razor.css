@@ -124,9 +124,10 @@ a.go-to-packages{
 }
 
 /* Hover-to-open is desktop only: touch browsers keep :hover "stuck" on the last
-   tapped element, which would stop the button from closing the menu. */
+   tapped element, which would stop the button from closing the menu.
+   .mega-hover-off is set by site.js after a menu link is followed, until the pointer leaves. */
 @media (min-width: 992px) and (hover: hover) {
-    .nav-item-mega:hover ::deep .mega-menu {
+    .nav-item-mega:hover:not(.mega-hover-off) ::deep .mega-menu {
         display: block !important;
         visibility: visible;
         opacity: 1;

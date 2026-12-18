@@ -8,8 +8,13 @@
 @using Rehab.Application.Common
 @using Microsoft.Extensions.Logging
 @using static Rehab.Application.Common.EmailTemplates
+@using Rehab.Application.Turnstile
+@using Rehab.Infrastructure.Settings
+@using Microsoft.Extensions.Options
 
 @inject IConfiguration Config
+@inject ITurnstileVerifier TurnstileVerifier
+@inject IOptions<TurnstileSettings> TurnstileOptions
 @inject IEmailService EmailService
 @inject ISeoService SeoService
 @inject ILogger<Contact> Logger
@@ -29,7 +34,7 @@
                           SectionSubtitle="Contact the RehabNavigator team with questions about our website, provider listings, profile updates, advertising, or technical issues. We'll do our best to respond as soon as possible." />
 </div>
 <main class="contact-page-wrap">
-    <EditForm Model="FormModel" id="general-contact-form" OnValidSubmit="HandleSubmit" method="post" Enhance FormName="general-contact-form">
+    <EditForm Model="FormModel" id="general-contact-form" OnValidSubmit="HandleSubmit" method="post" FormName="general-contact-form">
         <DataAnnotationsValidator />
     
         <div class="container my-5">
@@ -99,6 +104,11 @@
                                     <InputTextArea id="contact-message" class="form-control" rows="5" @bind-Value="FormModel.Message" placeholder="Briefly tell us how we can help." />
                                     <ValidationMessage For="() => FormModel.Message" class="text-danger small" />
                                 </div>
+
+                                <!-- CAPTCHA: rendered by js/turnstile.js; it adds the cf-turnstile-response field to this form -->
+                                <div class="col-12">
+                                    <div class="rn-turnstile" data-sitekey="@TurnstileOptions.Value.SiteKey" data-action="@TurnstileAction"></div>
+                                </div>
                                 <div class="container">
                                     <div class="col-12">
                                         @if (SuccessMessage is not null)
@@ -142,8 +152,13 @@
     })();
 </script>
 @code {
+    private const string TurnstileAction = "contact";
     private string? SuccessMessage;
     private string? ErrorMessage;
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
     [SupplyParameterFromForm]
     public ContactFormModel FormModel { get; set; } = new();
 
@@ -169,6 +184,18 @@
     }
     private async Task HandleSubmit()
     {
+        // CAPTCHA first: nothing below (DTO, either email) runs unless Cloudflare confirms the token.
+        // The page re-renders after this POST, so the widget issues a fresh token for a retry.
+        var turnstileToken = HttpContext?.Request.HasFormContentType == true
+            ? HttpContext.Request.Form["cf-turnstile-response"].ToString()
+            : null;
+        if (!await TurnstileVerifier.VerifyAsync(turnstileToken, TurnstileAction, HttpContext?.RequestAborted ?? default))
+        {
+            ErrorMessage = "We couldn't verify that you're human. Please complete the security check and send your message again.";
+            SuccessMessage = null;
+            return;
+        }
+
         try
         {
             var adminEmail = Config["Email:ToAdmin"];
