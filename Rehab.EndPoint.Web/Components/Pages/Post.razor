@@ -7,8 +7,15 @@
 @inject IBlogPostService PostService
 @inject IMapper Mapper
 @inject IHttpContextAccessor HttpContextAccessor
+@if (_notFound)
+{
+    <PageTitle>Page not found</PageTitle>
+    <BlogNotFound />
+}
+else
+{
 <div class="container">
-  
+
     <div class="row">
         <div class="col-12 col-md-9 pt-4">
             <BlogPostDetail article="_article"></BlogPostDetail>
@@ -34,6 +41,7 @@
         </div>
     </div>
 </div>
+}
 
 @* <BlogSubscribe></BlogSubscribe> *@
 @code {
@@ -57,13 +65,18 @@
         _notFound = false;
         var result = await PostService.GetPostDetailBySlugAsync(Slug);
 
-        if (result is null)
+        if (result is null || !result.Success || result.Data is null)
         {
             _notFound = true;
+            RelatedPosts = new();
+
+            var http = HttpContextAccessor.HttpContext;
+            if (http is not null && !http.Response.HasStarted)
+                http.Response.StatusCode = StatusCodes.Status404NotFound;
+
             return;
         }
-        var dto = result.Data;
-        _article = Mapper.Map<BlogPostDetailViewModel>(dto);
+        _article = Mapper.Map<BlogPostDetailViewModel>(result.Data);
         articleId = _article.Id;
 
         await TryCountViewAsync();

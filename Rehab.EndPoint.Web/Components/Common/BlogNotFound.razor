@@ -1,0 +1,70 @@
+@* Not-found (404) state of a blog article. Presentation only: the page that renders it
+   (Pages/Post.razor) decides when it is shown and sets the HTTP 404 status. *@
+<section class="nf-hero">
+    <div class="nf-inner">
+        <div class="nf-stage">
+            @* Background decoration (dotted route, rings, map pin). Its viewBox is expressed
+               in the 404 graphic's coordinates, so it scales and stays aligned with it. *@
+            <svg class="nf-decor" viewBox="-591 -65 1600 511" aria-hidden="true" focusable="false">
+                <g class="nf-rings">
+                    <ellipse cx="-216" cy="142" rx="121" ry="99" />
+                    <ellipse cx="-214" cy="146" rx="86" ry="72" />
+                    <ellipse cx="620" cy="-12" rx="110" ry="90" />
+                    <ellipse cx="618" cy="-4" rx="72" ry="59" />
+                </g>
+                <g class="nf-route">
+                    <path d="M-600 40 C-470 44 -400 122 -280 134 S-120 86 -44 82 S-12 90 0 96" />
+                    <path d="M428 113 C468 114 500 110 508 66" />
+                </g>
+                <g class="nf-pin">
+                    <path d="M513 53 C504 41 488 28 488 8 A25 25 0 0 1 538 8 C538 28 522 41 513 53 Z" />
+                    <circle cx="513" cy="8" r="8" />
+                </g>
+            </svg>
+
+            @* "404" with a compass as the zero. Decorative: the h1 carries the meaning. *@
+            <svg class="nf-code" viewBox="0 0 420 154" aria-hidden="true" focusable="false">
+                <defs>
+                    <linearGradient id="nf-ring-gradient" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="#36CFCB" />
+                        <stop offset="0.55" stop-color="#7FA3DF" />
+                        <stop offset="1" stop-color="#A88BDB" />
+                    </linearGradient>
+                </defs>
+                <g class="nf-digit">
+                    <path d="M80 15 L15 108 H105 M80 15 V139" />
+                    <path d="M380 15 L315 108 H405 M380 15 V139" />
+                </g>
+                <circle cx="208.5" cy="77" r="65.5" fill="none" stroke="url(#nf-ring-gradient)" stroke-width="22" />
+                <circle cx="208.5" cy="77" r="54.5" fill="#FFFFFF" />
+                <g class="nf-ticks">
+                    <path d="M208.5 37 V47 M208.5 107 V117 M168.5 77 H178.5 M238.5 77 H248.5" />
+                </g>
+                <g transform="translate(208.5 77) rotate(-16)">
+                    <polygon points="-36,0 0,-6 0,6" fill="#36CFCB" />
+                    <polygon points="36,0 0,-6 0,6" fill="#534AB7" />
+                    <circle r="2.5" fill="#FFFFFF" />
+                </g>
+            </svg>
+        </div>
+
+        <h1 class="nf-title">
+            <span class="visually-hidden">Error 404: </span>We couldn't <span class="nf-nowrap">find that article</span>
+        </h1>
+
+        <p class="nf-text">
+            It may have moved, or the link may be out of date. You can look for it in our blog, or start again from the home page.
+        </p>
+
+        <div class="nf-actions">
+            <a href="/blog" class="nf-btn nf-btn-primary">
+                <LucideIcon Name="book-open" Size="18" />
+                <span>Back to Blog</span>
+            </a>
+            <a href="/" class="nf-btn nf-btn-secondary">
+                <LucideIcon Name="house" Size="18" />
+                <span>Go to Home</span>
+            </a>
+        </div>
+    </div>
+</section>

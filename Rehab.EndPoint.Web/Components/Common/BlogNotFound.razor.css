@@ -1,0 +1,199 @@
+/* Blog article not-found (404) state. Brand purple matches --color-primary (#534AB7). */
+
+.nf-hero {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    background: linear-gradient(180deg, #F3F1FC 0%, #F8F7FD 55%, #FBFBFD 100%);
+    padding: clamp(2.5rem, 4vw, 4rem) 0 4rem;
+    text-align: center;
+}
+
+.nf-inner {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 0 1.25rem;
+}
+
+/* ---------- 404 graphic ---------- */
+
+/* Sets the scale of the 404 graphic; the decoration is sized from it */
+.nf-stage {
+    position: relative;
+    width: min(420px, 60vw);
+    margin: 0 auto;
+}
+
+.nf-code {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+.nf-digit {
+    fill: none;
+    stroke: #534AB7;
+    stroke-width: 30;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.nf-ticks {
+    fill: none;
+    stroke: #A99BE0;
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+/* 1600 / 420 of the stage wide; shifted so its viewBox origin sits on the 404 graphic */
+.nf-decor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+    width: 380.95%;
+    height: auto;
+    transform: translate(-36.94%, -12.72%);
+    pointer-events: none;
+}
+
+.nf-rings {
+    fill: none;
+    stroke: #E4E1F2;
+    stroke-width: 1.5;
+}
+
+.nf-route {
+    fill: none;
+    stroke: #B3A8E6;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 0 9;
+}
+
+.nf-pin {
+    fill: none;
+    stroke: #A99BE0;
+    stroke-width: 2;
+    stroke-dasharray: 5 4;
+}
+
+/* ---------- Text ---------- */
+
+.nf-title {
+    position: relative;
+    margin: 2.5rem 0 0.75rem;
+    font-size: clamp(1.5rem, 1rem + 2.2vw, 2.25rem);
+    font-weight: 700;
+    line-height: 1.2;
+    color: #2C3E50;
+}
+
+/* Keeps the phrase together so narrow screens break after "couldn't" */
+.nf-nowrap {
+    white-space: nowrap;
+}
+
+.nf-text {
+    position: relative;
+    max-width: 34rem;
+    margin: 0 auto;
+    font-size: 1rem;
+    line-height: 1.65;
+    color: #5F6B7A;
+}
+
+/* ---------- Actions ---------- */
+
+.nf-actions {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.875rem;
+    margin-top: 1.75rem;
+}
+
+.nf-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    min-width: 11.5rem;
+    padding: calc(0.75rem - 2px) 1.5rem;
+    border: 2px solid #534AB7;
+    border-radius: 999px;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.5;
+    text-decoration: none;
+    transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+    .nf-btn ::deep .lucide {
+        flex-shrink: 0;
+    }
+
+    .nf-btn:hover {
+        transform: translateY(-1px);
+    }
+
+    .nf-btn:focus-visible {
+        outline: 3px solid rgba(83, 74, 183, 0.35);
+        outline-offset: 3px;
+    }
+
+.nf-btn-primary {
+    background: #534AB7;
+    color: #FFFFFF;
+    box-shadow: 0 10px 24px rgba(83, 74, 183, 0.28);
+}
+
+    .nf-btn-primary:hover,
+    .nf-btn-primary:focus-visible {
+        background: #463EA0;
+        border-color: #463EA0;
+        color: #FFFFFF;
+        box-shadow: 0 12px 28px rgba(83, 74, 183, 0.34);
+    }
+
+.nf-btn-secondary {
+    background: #FFFFFF;
+    color: #534AB7;
+}
+
+    .nf-btn-secondary:hover,
+    .nf-btn-secondary:focus-visible {
+        background: #F3F1FC;
+        color: #463EA0;
+    }
+
+/* ---------- Mobile ---------- */
+
+@media (max-width: 575.98px) {
+    .nf-title {
+        margin-top: 2rem;
+    }
+
+    .nf-actions {
+        flex-direction: column;
+        padding: 0 0.5rem;
+    }
+
+    .nf-btn {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nf-btn {
+        transition: none;
+    }
+
+        .nf-btn:hover {
+            transform: none;
+        }
+}

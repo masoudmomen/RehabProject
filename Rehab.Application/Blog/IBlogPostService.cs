@@ -247,7 +247,7 @@ namespace Rehab.Application.Blog
 
             var post = await _context.BlogPosts
                 .AsNoTracking()
-                .Where(p => !p.IsDeleted && p.Slug == slug && p.PublisheDate <= DateTime.UtcNow)
+                .Where(p => !p.IsDeleted && p.IsActive && p.Slug == slug && p.PublisheDate <= DateTime.UtcNow)
                 .ProjectTo<BlogPostDetailDto>(_mapper.ConfigurationProvider)
                 .FirstOrDefaultAsync();
 
